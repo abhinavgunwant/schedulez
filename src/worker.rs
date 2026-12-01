@@ -63,6 +63,12 @@ pub fn process(
     let mut elem_random = elements.clone();
     elem_random.shuffle(&mut rng());
 
+    println!("Shuffled list:");
+
+    for i in elem_random.iter() {
+        println!("  {}", i.text);
+    }
+
     let m: u32 = month.month();
 
     println!("current month is: {0}", m);
@@ -171,8 +177,12 @@ pub fn process(
 
             break;
         }
+    }
 
-        println!("debts: {:?}", debts);
+    println!("Final debts:");
+
+    for i in 0..10 {
+        println!("  {}: {}", elem_random[i].text, debts[i]);
     }
 
     month_vec

@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::{ path::Path, collections::HashSet };
 
 use calamine::{ Reader as CalamineReader, open_workbook, Xlsx, Data };
 
@@ -34,77 +34,66 @@ impl Reader {
             println!("Reading sheet {}", sheet);
 
             if !range.is_empty() && range.used_cells().count() > 0 {
-                let mut data_found = false;
-                let mut row_index: u32 = 0;
-
-                // for cell in range.cells() {
-                //     println!("{},{}: {}", cell.0, cell.1, cell.2);
-                // }
-                let mut name_col_found;
-                let mut prefer_col_found;
+                let mut name_col_index = 0;
+                let mut avoid_col_index = 1;
 
                 for (i,row) in range.rows().enumerate() {
+                    // Assuming the top row will always contain headings
+                    if i == 0 {
+                        for (j, col) in row.iter().enumerate() {
+                            if let Data::String(val) = col {
+                                match val.to_uppercase().as_str() {
+                                    "NAME" => { name_col_index = j; }
+                                    "AVOID" | "AVOID_DAYS" | "AVOID DAYS" => {
+                                        avoid_col_index = j;
+                                    }
+
+                                    _ => {}
+                                }
+                            }
+                        }
+
+                        continue;
+                    }
+
                     if row.is_empty() {
                         continue;
                     }
 
-                    // If it's the header row, regardless if it's on top or
-                    // not, ignore this row
-                    name_col_found = false;
-                    prefer_col_found = false;
-
-                    if let Data::String(first_col) = row[0].clone() {
-                        if first_col.to_uppercase() == "NAME" {
-                            name_col_found = true;
-                        }
-                    }
-
-                    if name_col_found {
-                        if let Data::String(first_col) = row[1].clone() {
-                            if first_col.to_uppercase() == "PREFER DAYS"
-                                || first_col.to_uppercase() == "PREFER_DAYS"
-                                || first_col.to_uppercase() == "PREFER" {
-                                prefer_col_found = true;
-                            }
-                        }
-                    }
-
-                    if prefer_col_found {
-                        if let Data::String(first_col) = row[2].clone() {
-                            if first_col.to_uppercase() == "AVOID DAYS"
-                                || first_col.to_uppercase() == "AVOID_DAYS"
-                                || first_col.to_uppercase() == "AVOID" {
-                                continue;
-                            }
-                        }
-                    }
-
                     let mut element = ScheduledElement::default();
 
+                    let mut days: HashSet<String> = HashSet::<String>::new();
+
                     // Actual data insertion takes place here:
-                    for (j,cell) in row.iter().enumerate() {
+                    for (j, cell) in row.iter().enumerate() {
                         match cell {
                             calamine::Data::String(data) => {
-                                if j == 0 {
+                                if j == name_col_index {
                                     element.text = data.clone();
                                 }
 
-                                if j == 1 {
-                                    element.prefer_days = data.split(",")
-                                        .map(|s| Day::from(s.trim()))
-                                        .collect();
+                                if j == avoid_col_index {
+                                    if data.contains(",") {
+                                        days = data.split(",")
+                                            .map(|s| s.trim().to_string())
+                                            .collect();
+                                    } else {
+                                        days.insert(data.clone());
+                                    }
                                 }
 
-                                if j == 2 {
-                                    element.avoid_days = data.split(",")
-                                        .map(|s| Day::from(s.trim()))
-                                        .collect();
+                                if j > avoid_col_index {
+                                    days.insert(data.clone());
                                 }
                             }
 
                             _ => {}
                         }
                     }
+
+                    element.avoid_days = days.drain()
+                        .map(|s| Day::from(s.as_str()))
+                        .collect();
 
                     println!("{:?}", element);
 

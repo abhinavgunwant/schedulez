@@ -103,7 +103,9 @@ impl Window {
 
                 self.writer.init(10, now, &output);
 
-                println!("{:?}", output);
+                for week in output.iter() {
+                    println!("{:?}", week);
+                }
 
                 self.screen_state = ScreenState::ScheduleGenerated;
 
